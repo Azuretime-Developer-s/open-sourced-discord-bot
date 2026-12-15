@@ -35,7 +35,7 @@ to contribute or developing with AI agents.
 
 Note for `/message-logs`: to manage the logs, it should be under data/*.sqlite (else no if not created)
 
-## Azurewrath Features
+## Azurewrath Features (Milestone IV Azure bots only)
 
 This bot adds a flavour-only command set about **Azurewrath / Azure / Aspen** from FORSAKEN.
 No real grab / ban / kick - info, quotes, and lore only.
