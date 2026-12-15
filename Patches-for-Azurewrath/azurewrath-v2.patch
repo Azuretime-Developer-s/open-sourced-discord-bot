@@ -1,0 +1,219 @@
+diff --git a/src/commands/azurewrath.js b/src/commands/azurewrath.js
+new file mode 100644
+--- /dev/null
++++ b/src/commands/azurewrath.js
+@@ -0,0 +1,210 @@
++import { EmbedBuilder, SlashCommandBuilder } from 'discord.js';
++// Azurewrath v2 - CLEANED
++// Source of truth: https://forsaken.wiki/Azure (Official Forsaken Wiki)
++// Rules used for v2:
++// - VERIFIED quotes = exact transcript from wiki Voicelines table. No paraphrase, no combining.
++// - ABILITY flavour quotes = exact quote shown under each ability on wiki (some are by Aspen / Two Time / Elder Amarah / ???, NOT Azurewrath - kept with attribution).
++// - REMOVED (Grok hallucinated / unverified):
++//   "Was the second life worth it?" / "The stitches grow in pain..." / "My heart stopped its beat, and soon yours will, too." (paraphrase)
++//   "I curse you. You insolent worm." (combined 2 stun lines) / "THIS IS NOTHING. YOU PEST..." (combined 2 kill lines)
++//   "From the depths, I arise again." -> corrected to exact wiki: "From the depths, I ARISE AGAIN!"
++// - Stigmatize damage: forsaken.wiki says 12 HP. forsakenwiki.com says 14 HP. v2 uses 12 HP (forsaken.wiki) + note.
++// - TEXT ONLY. Do NOT ship .ogg game audio.
++
++// ---- VERIFIED VOICELINES (exact wiki transcripts) ----
++const AZURE_QUOTES = [
++  // Intro
++  'Lament, mourn and despair.',
++  'When will it be enough, these hands that rage?',
++  'You will all pay in blood, TEN FOLD!',
++  'From the depths, I ARISE AGAIN!',
++  // Idle
++  'Ehehehe, my heart stopped its beat, and soon yours will too...',
++  'A revenant to that accursed village, I arise...',
++  'I thank the one who granted me this... retribution.',
++  // Seeker Bulb
++  'Grow, so you may serve me.',
++  'Hah! Behold...',
++  'Rise, ONCE MORE!',
++  'Blossom, be reborn!',
++  'From beyond, unearth yourself.',
++  // Stigmatize
++  'Born again!',
++  'Hah, rise!',
++  'Hah, to me!',
++  'Grow!',
++  // Enstrangle - catch
++  "Where do you think YOU'RE going?",
++  "AGAIN, where do you think YOU'RE going?",
++  'Suffocate unto your own karma!',
++  'Your running is for naught!',
++  // Enstrangle - throw
++  'HAH!',
++  'Be gone!',
++  'Pathetic!',
++  // Golem - Inflorescence
++  "ARISE, YOU'LL ALL DIIE!",
++  'A CELEBRATION OF THE DEAD!',
++  'Rahahaha! RAHAHAHAHAHA!',
++  'DEATH, FOR THE LIVING!',
++  'A TRUE BEAST OF NATURE!',
++  // Golem - Blooming
++  "I'LL CRUSH YOU TO PIECES!",
++  'CRUMBLE!',
++  'RAAH!',
++  // Golem - Unearthing
++  'GRAAH!',
++  'HAHA!',
++  'ENOUGH!',
++  'RAAAH!',
++  // Stunned - kept as SEPARATE lines, not combined
++  'Argh, THIS IS NOTHING!',
++  'Tch, CURSE YOU!',
++  'Ah, YOU...!',
++  'YOU, INSOLENT WORM!',
++  // Execution - survivor
++  "And I'll do it AGAIN!",
++  'Your efforts will NEVER be enough!',
++  'You pest, your life was WASTED!',
++  'You failed to protect ANYONE!',
++  'Out of my way!',
++  // Execution - Dusekkar
++  "The Spawn, you could've STOPPED IT!",
++  // Execution - Two Time
++  'Again, again, AGAIN!',
++  "Look what you've done!",
++  "I hope you know what you've done...",
++  'This was all YOUR FAULT, fool.',
++  'I HATE YOU, I HATE YOU, I HATE YOU!',
++  'Fool me once, fool me twice, and there will NOT be a third!',
++  // Last Man Standing
++  'And so, our story comes to an end.',
++  "This hatred that fuels me, this guilt I've repressed...",
++  'COME AND LOOK AT ME IN THE EYE, SEE WHAT YOU CREATED!',
++  'HAVE YOU NO REMORSE, FOR ANYTHING YOU\'VE DONE!?',
++  // Outro
++  "Aha, I'll kill you again, and again, AND AGAIN!",
++  'Ugh, ehahaha! AHAHAHA! *cough*',
++  'Hmph, do you recognise this blade!? HOURGH!',
++  'FOOLISH! What good has the SPAWN EVER DONE FOR YOU?!',
++  // Burrowing / ability quote
++  'You chose the Spawn. Never me. - Azurewrath',
++];
++
++// Ability flavour quotes - these are the quote lines shown under each ability on wiki.
++// Attribution matters: several are NOT Azurewrath speaking.
++const ABILITIES = {
++  perforating: {
++    name: 'Perforating',
++    cooldown: '1.8s',
++    damage: '22 HP (+1 per Atropa stack)',
++    quote: '"May your faith remain unshaken, and your strength never yield." - Elder Amarah',
++    description: 'Azure jabs his tentacles forward (8.5 studs). Triggers nearby plants on hit. Main attack. Hit on Atropa target gains Oblation = Atropa stacks, then clears Atropa.'
++  },
++  seeker: {
++    name: 'Seeker Bulb',
++    cooldown: '12s',
++    damage: '4 HP per shot',
++    quote: '"Certain types of nightshade can be fatal, so be careful..." - Aspen',
++    description: 'Places a bulb (up to 3, oldest replaced). Triggers on sound / sprint / ability use, fires projectiles, applies Atropa I (30s). Blooming: fires 1.33x faster, cannot be disarmed for 40s.'
++  },
++  stigmatize: {
++    name: 'Stigmatize',
++    cooldown: '15s',
++    damage: '12 HP (forsaken.wiki; other wiki lists 14 HP)',
++    quote: '"Perhaps we could ask if we could handle these overgrowths ourselves?" - Two Time',
++    description: 'Summons a Vine (up to 3). Snares survivor ~5s or until they take >10 dmg, applies Atropa III (30s). On release: Speed II for 1s. Vine downtime 6.5s after attack/release.'
++  },
++  enstrangle: {
++    name: 'Enstrangle',
++    cooldown: '25s (5s if canceled)',
++    damage: '10 HP (grab) + 5 HP (throw)',
++    quote: '"Holding your hand like this... makes me not want to let go.." - Two Time',
++    description: 'Windup 1s, cannot sprint while aiming. Grabs + throws survivor, knocks down nearby on impact. Azure gets Helpless 2s after throw. Thrown survivor triggers nearby plants.'
++  },
++  inflorescence: {
++    name: 'Inflorescence (Golem)',
++    cooldown: 'Swap 2.5s / Summon windup 4.8s',
++    damage: 'Golem: Pummeling 26 HP, Blooming up to 35 HP, Unearthing 15 HP',
++    quote: '"Rise, once more, Azurewrath."',
++    description: 'At 15 Oblation, summon a Golem (45s lifetime, paused when not controlled). Golem cannot be stunned, takes no damage, -50% debuffs. No Oblation gain while Golem exists.'
++  },
++  pummeling: {
++    name: 'Pummeling (Golem)',
++    cooldown: '2.4s',
++    damage: '26 HP',
++    quote: '"Never again." - Azurewrath',
++    description: 'Golem main attack. Claw swipe, 10 studs. No kill animation on Pummeling kill.'
++  },
++  blooming: {
++    name: 'Blooming (Golem)',
++    cooldown: '7s',
++    damage: 'Up to 35 HP (distance-based)',
++    quote: '"Let your strengths remain unshaken, and your emotions never falter." - ???',
++    description: 'Golem slams ground, shockwave ~20 studs, knocks down hit survivors. Strongest Golem burst.'
++  },
++  unearthing: {
++    name: 'Unearthing (Golem)',
++    cooldown: '16s',
++    damage: '15 HP',
++    quote: '"Those guided by the Spawn cannot be tempted by the anger of the beasts that lurk outside of our Family" - Elder Amarah',
++    description: 'Golem stomps, forward shockwave knocks back survivors. Leaves fissure 8s that slows survivors 70% inside it.'
++  },
++  burrowing: {
++    name: 'Burrowing (Golem)',
++    cooldown: 'Swap 2.5s',
++    damage: 'None',
++    quote: '"You chose the Spawn. Never me." - Azurewrath',
++    description: 'Relinquish control of the Golem and return to Azure.'
++  }
++};
++
++function randomQuote() { return AZURE_QUOTES[Math.floor(Math.random() * AZURE_QUOTES.length)]; }
++function abilityEmbed(key) {
++  const ab = ABILITIES[key];
++  return new EmbedBuilder().setColor(0x6a0dad).setTitle(`🪻 ${ab.name}`).setDescription(ab.description).addFields({ name: 'Cooldown', value: ab.cooldown, inline: true }, { name: 'Damage', value: ab.damage, inline: true }, { name: 'Quote', value: ab.quote }).setFooter({ text: 'Azurewrath • Forsaken Killer • The Sin of Wrath • Source: forsaken.wiki/Azure' });
++}
++export const azurewrathCommands = [
++  { data: new SlashCommandBuilder().setName('quote').setDescription('Get a random verified Azurewrath quote from Forsaken'), async execute(interaction) { const embed = new EmbedBuilder().setColor(0x4b0082).setTitle('Azurewrath speaks...').setDescription(randomQuote()).setFooter({ text: 'Verified voiceline - forsaken.wiki/Azure' }); await interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } }); } },
++  { data: new SlashCommandBuilder().setName('stigmatize').setDescription("Info on Azure's Stigmatize (Vine) ability"), async execute(interaction) { await interaction.reply({ embeds: [abilityEmbed('stigmatize')], allowedMentions: { parse: [] } }); } },
++  { data: new SlashCommandBuilder().setName('seeker').setDescription("Info on Azure's Seeker Bulb ability"), async execute(interaction) { await interaction.reply({ embeds: [abilityEmbed('seeker')], allowedMentions: { parse: [] } }); } },
++  { data: new SlashCommandBuilder().setName('perforating').setDescription("Info on Azure's main Perforating attack"), async execute(interaction) { await interaction.reply({ embeds: [abilityEmbed('perforating')], allowedMentions: { parse: [] } }); } },
++  { data: new SlashCommandBuilder().setName('enstrangle').setDescription("Info on Azure's Enstrangle grab & throw"), async execute(interaction) { await interaction.reply({ embeds: [abilityEmbed('enstrangle')], allowedMentions: { parse: [] } }); } },
++  { data: new SlashCommandBuilder().setName('golem').setDescription('Info on Inflorescence / Golem transformation'), async execute(interaction) { await interaction.reply({ embeds: [abilityEmbed('inflorescence')], allowedMentions: { parse: [] } }); } },
++  { data: new SlashCommandBuilder().setName('pummeling').setDescription('Info on Golem Pummeling'), async execute(interaction) { await interaction.reply({ embeds: [abilityEmbed('pummeling')], allowedMentions: { parse: [] } }); } },
++  { data: new SlashCommandBuilder().setName('blooming').setDescription('Info on Golem Blooming'), async execute(interaction) { await interaction.reply({ embeds: [abilityEmbed('blooming')], allowedMentions: { parse: [] } }); } },
++  { data: new SlashCommandBuilder().setName('unearthing').setDescription('Info on Golem Unearthing'), async execute(interaction) { await interaction.reply({ embeds: [abilityEmbed('unearthing')], allowedMentions: { parse: [] } }); } },
++  { data: new SlashCommandBuilder().setName('abilities').setDescription('List all major Azurewrath abilities'), async execute(interaction) { const list = Object.values(ABILITIES).map(ab => `**${ab.name}** — ${ab.description.split('.')[0]}.`).join('\n'); const embed = new EmbedBuilder().setColor(0x6a0dad).setTitle('Azurewrath Abilities').setDescription(list).setFooter({ text: 'Use /stigmatize, /seeker, /perforating, /enstrangle, /golem, /pummeling, /blooming, /unearthing for details' }); await interaction.reply({ embeds: [embed], allowedMentions: { parse: [] } }); } }
++];
+diff --git a/src/deploy-commands.js b/src/deploy-commands.js
+--- a/src/deploy-commands.js
++++ b/src/deploy-commands.js
+@@ -3,6 +3,7 @@
+ import { moderationCommandData } from './commands/moderation.js';
+ import { pingCommand } from './commands/ping.js';
+ import { printCommand } from './commands/print.js';
++import { azurewrathCommands } from './commands/azurewrath.js';
+ import { requireEnv } from './config.js';
+@@ -16,6 +17,7 @@
+ const commands = [
+   pingCommand.data,
+   printCommand.data,
++  ...azurewrathCommands.map(cmd => cmd.data),
+   messageLogsCommandData,
+   ...moderationCommandData
+ ].map(command => command.toJSON());
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -10,6 +10,7 @@
+ import { createModerationCommands } from './commands/moderation.js';
+ import { pingCommand } from './commands/ping.js';
+ import { printCommand } from './commands/print.js';
++import { azurewrathCommands } from './commands/azurewrath.js';
+ import { requireEnv } from './config.js';
+ import { openMessageLogStore } from './message-log-store.js';
+ import { createModerationLifecycle } from './moderation-lifecycle.js';
+@@ -30,6 +31,7 @@
+ client.commands = new Collection([
+   [pingCommand.data.name, pingCommand],
+   [printCommand.data.name, printCommand],
++  ...azurewrathCommands.map(cmd => [cmd.data.name, cmd]),
+   [messageLogsCommand.data.name, messageLogsCommand],
+   ...moderationCommands.map(command => [command.data.name, command])
+ ]);

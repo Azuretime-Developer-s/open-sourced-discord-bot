@@ -35,6 +35,57 @@ to contribute or developing with AI agents.
 
 Note for `/message-logs`: to manage the logs, it should be under data/*.sqlite (else no if not created)
 
+## Azurewrath Features
+
+This bot adds a flavour-only command set about **Azurewrath / Azure / Aspen** from FORSAKEN.
+No real grab / ban / kick - info, quotes, and lore only.
+
+### Slash Commands
+
+| Command | Description |
+|---|---|
+| `/quote` | Random verified quote from the wiki |
+| `/abilities` | List all Azure + Golem abilities |
+| `/perforating` | M1 - 22 HP, 1.8s, +1 dmg / Atropa stack |
+| `/seeker` | Seeker Bulb - 12s, 4 HP / shot, Atropa I |
+| `/stigmatize` | Stigmatize Vine - 15s, 12 HP, snare ~5s, Atropa III |
+| `/enstrangle` | Enstrangle - 25s, 10 grab + 5 throw |
+| `/golem` | Inflorescence - 15 Oblation, Golem 45s, swap 2.5s |
+| `/pummeling` | Golem M1 - 2.4s, 26 HP |
+| `/blooming` | Golem AoE - 7s, up to 35 HP, knock down |
+| `/unearthing` | Golem shockwave - 16s, 15 HP, fissure slows 70% / 8s |
+
+### Lore
+
+- **Real name:** Aspen
+- **Full name:** Azurewrath
+- **Title:** The Sinbearer of Wrath
+- **8th Killer** in FORSAKEN, costs $2,000
+- **HP:** 1500 | **Walk:** 9.25 | **Run:** 27.25
+- **Voiced by:** LumiNovaVA
+- **Source:** [forsaken.wiki/Azure](https://forsaken.wiki/Azure)
+
+> Aspen was the botanist of the Family Home for The Reborn. Stabbed in the back by Two Time in the forest. Phosphorus turned his corpse into Azurewrath.
+
+### Quotes
+
+All quotes in `/quote` are **exact transcripts from the Voicelines table on forsaken.wiki**.
+No paraphrasing, no combining, no invented quotes.
+
+Examples:
+- `Lament, mourn and despair.`
+- `From the depths, I ARISE AGAIN!`
+- `You will all pay in blood, TEN FOLD!`
+- `I HATE YOU, I HATE YOU, I HATE YOU!`
+- `You chose the Spawn. Never me.`
+
+### Passives / Mechanics
+
+- **Atropic:** Plants inflict Atropa, max 6 stacks. Perforating a target with Atropa grants Oblation = stack count, then clears Atropa.
+- **Echolocation:** Plants trigger on sound, revealing survivor aura for 3s.
+- **Senescence:** Disarmed plants wither for 30s. Newly grown plants are Blooming for 40s and cannot be disarmed.
+- **Golem:** Cannot be stunned, takes no damage, -50% debuffs. No Oblation gain while Golem exists.
+
 ## Repo layout
 
 ```text
