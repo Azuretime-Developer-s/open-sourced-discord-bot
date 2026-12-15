@@ -1,0 +1,22 @@
+{
+  "name": "open-sourced-discord-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "start:bun": "bun src/index.js",
+    "deploy-commands": "node src/deploy-commands.js",
+    "deploy-commands:bun": "bun src/deploy-commands.js",
+    "test": "node --test",
+    "test:bun": "bun test"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "discord.js": "^14.19.3",
+    "dotenv": "^16.4.7"
+  }
+}
