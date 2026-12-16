@@ -3,8 +3,10 @@ import { messageLogsCommandData } from './commands/message-logs.js';
 import { moderationCommandData } from './commands/moderation.js';
 import { pingCommand } from './commands/ping.js';
 import { printCommand } from './commands/print.js';
-import { requireEnv } from './config.js';
+import { configJsonCommandData } from './commands/config-json.js';
+import { isFeatureEnabled, loadBotConfig, requireEnv } from './config.js';
 
+const botConfig = loadBotConfig();
 const clientId = requireEnv('DISCORD_CLIENT_ID');
 const token = requireEnv('DISCORD_TOKEN');
 const guildId = process.env.DISCORD_GUILD_ID?.trim();
@@ -17,8 +19,13 @@ const commands = [
   pingCommand.data,
   printCommand.data,
   messageLogsCommandData,
+  configJsonCommandData,
   ...moderationCommandData
-].map(command => command.toJSON());
+]
+  .filter(command => isFeatureEnabled(botConfig, command.name))
+  .map(command => command.toJSON());
 
 await rest.put(route, { body: commands });
-console.log(`Registered ${commands.length} slash commands ${guildId ? `to guild ${guildId}` : 'globally'}.`);
+console.log(
+  `Registered ${commands.length} enabled slash commands ${guildId ? `to guild ${guildId}` : 'globally'}.`
+);

@@ -1,4 +1,10 @@
 .env
+.env.*
+!.env.example
+config.json
+config.json.*.tmp
+*.test.js
+devbuild/
 node_modules/
 data/*.sqlite
 data/*.sqlite-shm

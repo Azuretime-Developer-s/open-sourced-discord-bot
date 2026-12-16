@@ -10,13 +10,23 @@ import { createMessageLogsCommand, handleMessageLogsButton } from './commands/me
 import { createModerationCommands } from './commands/moderation.js';
 import { pingCommand } from './commands/ping.js';
 import { printCommand } from './commands/print.js';
-import { requireEnv } from './config.js';
+import { configJsonCommandData, createConfigJsonCommand } from './commands/config-json.js';
+import { isFeatureEnabled, loadBotConfig, requireEnv } from './config.js';
 import { openMessageLogStore } from './message-log-store.js';
 import { createModerationLifecycle } from './moderation-lifecycle.js';
+import { createMentionToDmHandler } from './mention-to-dm.js';
 
+const botConfig = loadBotConfig();
+if (
+  isFeatureEnabled(botConfig, 'mentiontodm') &&
+  botConfig.reportRecipientIds.length === 0
+) {
+  console.warn('mentiontodm is enabled, but reportRecipientIds is empty; regular reports will not be forwarded.');
+}
 const messageLogStore = openMessageLogStore();
 const messageLogsCommand = createMessageLogsCommand(messageLogStore);
-const moderationCommands = createModerationCommands(messageLogStore);
+const configJsonCommand = createConfigJsonCommand(botConfig);
+const moderationCommands = createModerationCommands(messageLogStore, botConfig);
 
 const client = new Client({
   intents: [
@@ -27,13 +37,18 @@ const client = new Client({
   partials: [Partials.Message]
 });
 
-client.commands = new Collection([
+const allCommands = [
   [pingCommand.data.name, pingCommand],
   [printCommand.data.name, printCommand],
   [messageLogsCommand.data.name, messageLogsCommand],
+  [configJsonCommand.data.name, configJsonCommand],
   ...moderationCommands.map(command => [command.data.name, command])
-]);
+];
+client.commands = new Collection(
+  allCommands.filter(([name]) => isFeatureEnabled(botConfig, name))
+);
 const moderationLifecycle = createModerationLifecycle(client, messageLogStore);
+const mentionToDmHandler = createMentionToDmHandler(client, messageLogStore, botConfig);
 
 function reportInteractionError(interaction, error) {
   const commandName = interaction.isChatInputCommand()
@@ -74,14 +89,26 @@ client.on(Events.GuildCreate, guild => {
 client.on(Events.InteractionCreate, async interaction => {
   try {
     if (interaction.isButton()) {
-      await handleMessageLogsButton(interaction, messageLogStore);
+      await handleMessageLogsButton(
+        interaction,
+        messageLogStore,
+        isFeatureEnabled(botConfig, 'message-logs')
+      );
       return;
     }
 
     if (!interaction.isChatInputCommand()) return;
 
     const command = client.commands.get(interaction.commandName);
-    if (!command) return;
+    if (!command) {
+      if (Object.hasOwn(botConfig.features, interaction.commandName)) {
+        await interaction.reply({
+          content: 'This command is disabled in the bot configuration.',
+          flags: MessageFlags.Ephemeral
+        });
+      }
+      return;
+    }
     await command.execute(interaction);
   } catch (error) {
     await reportInteractionError(interaction, error);
@@ -96,9 +123,17 @@ client.on(Events.MessageCreate, async message => {
   if (!message.guildId || !message.author || message.author.bot || message.webhookId) return;
 
   try {
-    messageLogStore.recordMessage(message);
+    if (await mentionToDmHandler.handleMessageCreate(message)) return;
   } catch (error) {
-    logDatabaseError('record a message', error);
+    console.error(`Could not process a mention-to-DM message in guild ${message.guildId}:`, error);
+  }
+
+  if (isFeatureEnabled(botConfig, 'message-logs')) {
+    try {
+      messageLogStore.recordMessage(message);
+    } catch (error) {
+      logDatabaseError('record a message', error);
+    }
   }
 
   try {
@@ -109,7 +144,7 @@ client.on(Events.MessageCreate, async message => {
 });
 
 client.on(Events.MessageUpdate, (_oldMessage, newMessage) => {
-  if (!newMessage.guildId) return;
+  if (!newMessage.guildId || !isFeatureEnabled(botConfig, 'message-logs')) return;
 
   try {
     messageLogStore.updateMessage(newMessage);
@@ -119,7 +154,7 @@ client.on(Events.MessageUpdate, (_oldMessage, newMessage) => {
 });
 
 client.on(Events.MessageDelete, message => {
-  if (!message.guildId) return;
+  if (!message.guildId || !isFeatureEnabled(botConfig, 'message-logs')) return;
 
   try {
     messageLogStore.markMessageDeleted(message.id, message.guildId);
@@ -129,6 +164,8 @@ client.on(Events.MessageDelete, message => {
 });
 
 client.on('messageDeleteBulk', messages => {
+  if (!isFeatureEnabled(botConfig, 'message-logs')) return;
+
   try {
     const deletedMessages = [...messages.values()].map(({ id, guildId }) => ({ id, guildId }));
     messageLogStore.markMessagesDeleted(deletedMessages);

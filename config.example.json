@@ -1,0 +1,21 @@
+{
+  "botName": "Open Sourced Discord Bot",
+  "botOwnerId": "",
+  "reportRecipientIds": [],
+  "ownerSupportCooldownDays": 30,
+  "reportCooldownSeconds": 7200,
+  "features": {
+    "ping": true,
+    "print": true,
+    "message-logs": true,
+    "configjson": true,
+    "mentiontodm": false,
+    "ban": true,
+    "kick": true,
+    "timeout": true,
+    "mute": true,
+    "unmute": true,
+    "purge": true,
+    "unban": true
+  }
+}

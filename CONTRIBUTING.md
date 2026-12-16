@@ -10,6 +10,11 @@ fixes and documentation improvements can go straight to a pull request.
 
 Keep changes focused. Add or update tests when behavior changes, and update
 the relevant documentation when a command or setup step changes.
+If you add or rename a slash command, update the matching feature key in
+`config.json` and `src/config.js`.
+Keep `/configjson` owner-only, validate submitted JSON before writing it,
+and keep report recipients and cooldowns configurable without adding new
+Discord intents unless they are needed.
 
 ## Local development
 
@@ -24,11 +29,12 @@ commands against a real community as part of a test. Registering slash
 commands contacts Discord and changes the application's commands; only run
 that step with your own test application.
 
-## Keep local data private
+## Keep your local data private
 
 Never commit `.env`, bot tokens, message logs, moderation records, or other
 server data. The local database is created under `data/` and is ignored by
 Git. If a token is exposed, reset it in the Discord Developer Portal.
+Keep real bot-owner and report-recipient IDs out of public commits.
 
 Use parameterized SQL for database operations. Treat command input and
 message text as untrusted; suppress mentions when echoing user text. Keep

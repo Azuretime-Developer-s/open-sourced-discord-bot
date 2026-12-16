@@ -104,11 +104,19 @@ export function createMessageLogsCommand(store) {
   };
 }
 
-export async function handleMessageLogsButton(interaction, store) {
+export async function handleMessageLogsButton(interaction, store, enabled = true) {
   const match = interaction.customId.match(
     /^message-logs:(\d{1,20}):(\d+):(first|previous|page|next|last)$/
   );
   if (!match) return false;
+
+  if (!enabled) {
+    await interaction.reply({
+      content: 'Message logs are disabled in the bot configuration.',
+      flags: MessageFlags.Ephemeral
+    });
+    return true;
+  }
 
   const [, ownerId, pageValue, action] = match;
   if (interaction.user.id !== ownerId) {

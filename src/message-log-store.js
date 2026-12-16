@@ -63,6 +63,12 @@ export function createMessageLogStore(database) {
     );
     CREATE INDEX IF NOT EXISTS moderation_actions_guild_created
       ON moderation_actions (guild_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS mention_cooldowns (
+      scope TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      last_requested_at INTEGER NOT NULL,
+      PRIMARY KEY (scope, user_id)
+    );
   `);
 
   const insertMessage = database.prepare(`
@@ -182,6 +188,30 @@ export function createMessageLogStore(database) {
       @durationSeconds, @affectedCount, @result, @detailsJson, @createdAt
     )
   `);
+  const selectMentionCooldown = database.prepare(`
+    SELECT last_requested_at FROM mention_cooldowns
+    WHERE scope = ? AND user_id = ?
+  `);
+  const upsertMentionCooldown = database.prepare(`
+    INSERT INTO mention_cooldowns (scope, user_id, last_requested_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(scope, user_id) DO UPDATE SET
+      last_requested_at = excluded.last_requested_at
+  `);
+  const deleteMentionCooldown = database.prepare(`
+    DELETE FROM mention_cooldowns
+    WHERE scope = ? AND user_id = ? AND last_requested_at = ?
+  `);
+  const claimMentionCooldown = database.transaction(({ scope, userId, cooldownMs, now }) => {
+    const previous = selectMentionCooldown.get(scope, userId);
+    const retryAfterMs = previous
+      ? cooldownMs - (now - previous.last_requested_at)
+      : 0;
+    if (retryAfterMs > 0) return { allowed: false, retryAfterMs };
+
+    upsertMentionCooldown.run(scope, userId, now);
+    return { allowed: true, retryAfterMs: 0 };
+  });
 
   return {
     recordMessage(message) {
@@ -331,6 +361,24 @@ export function createMessageLogStore(database) {
         detailsJson: JSON.stringify(details),
         createdAt
       });
+    },
+
+    claimMentionCooldown({ scope, userId, cooldownMs, now = Date.now() }) {
+      if (
+        typeof scope !== 'string' ||
+        typeof userId !== 'string' ||
+        !Number.isSafeInteger(cooldownMs) ||
+        cooldownMs < 0 ||
+        !Number.isSafeInteger(now)
+      ) {
+        throw new TypeError('Mention cooldown requires a scope, user ID, and non-negative integer times.');
+      }
+
+      return claimMentionCooldown({ scope, userId, cooldownMs, now });
+    },
+
+    releaseMentionCooldown({ scope, userId, claimedAt }) {
+      return deleteMentionCooldown.run(scope, userId, claimedAt).changes > 0;
     },
 
     getPage(guildId, requestedPage, pageSize = 5) {

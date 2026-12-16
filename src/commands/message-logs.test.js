@@ -4,7 +4,8 @@ import { MessageFlags } from 'discord.js';
 import {
   createMessageLogsCommand,
   createNavigationRow,
-  messageLogsCommandData
+  messageLogsCommandData,
+  handleMessageLogsButton
 } from './message-logs.js';
 
 describe('message log navigation', () => {
@@ -46,5 +47,21 @@ describe('message log navigation', () => {
     assert.equal(messageLogsCommandData.toJSON().default_member_permissions, '8');
     assert.equal(response.flags, MessageFlags.Ephemeral);
     assert.match(response.content, /Only server administrators/);
+  });
+
+  it('rejects navigation from a stale message-log view when the feature is disabled', async () => {
+    let response;
+    const interaction = {
+      customId: 'message-logs:12345678901234567:1:first',
+      reply: async value => {
+        response = value;
+      }
+    };
+
+    const handled = await handleMessageLogsButton(interaction, {}, false);
+
+    assert.equal(handled, true);
+    assert.equal(response.flags, MessageFlags.Ephemeral);
+    assert.match(response.content, /disabled in the bot configuration/);
   });
 });

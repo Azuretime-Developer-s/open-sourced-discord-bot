@@ -1,7 +1,8 @@
 import {
   MessageFlags,
   PermissionFlagsBits,
-  SlashCommandBuilder
+  SlashCommandBuilder,
+  escapeMarkdown
 } from 'discord.js';
 
 const MAX_TIMEOUT_SECONDS = 28 * 24 * 60 * 60;
@@ -203,12 +204,25 @@ function auditWarning(saved) {
 
 function replyText(interaction, content) {
   if (interaction.deferred || interaction.replied) {
-    return interaction.editReply({ content, embeds: [], components: [] });
+    return interaction.editReply({
+      content,
+      embeds: [],
+      components: [],
+      allowedMentions: { parse: [] }
+    });
   }
-  return interaction.reply({ content, flags: MessageFlags.Ephemeral });
+  return interaction.reply({
+    content,
+    flags: MessageFlags.Ephemeral,
+    allowedMentions: { parse: [] }
+  });
 }
 
-function createBanCommand(store) {
+function successPrefix(botName, action) {
+  return `${escapeMarkdown(botName)} has successfully ${action}`;
+}
+
+function createBanCommand(store, botName) {
   return {
     data: moderationCommandData[0],
     async execute(interaction) {
@@ -316,9 +330,15 @@ function createBanCommand(store) {
         : durationSeconds
           ? ' Warning: automatic expiry was not saved; unban this user manually.'
           : ' Warning: this ban was not saved for network propagation or audit.';
+      const targetName = escapeMarkdown(user.username);
+      const resultText = result === 'failed'
+        ? `${escapeMarkdown(botName)} could not ban ${targetName}`
+        : result === 'partial'
+          ? `${escapeMarkdown(botName)} partially banned ${targetName}`
+          : successPrefix(botName, `banned ${targetName}`);
       await replyText(
         interaction,
-        `Ban ${result === 'failed' ? 'failed' : 'completed'}${scopeText}: ` +
+        `${resultText}${scopeText}: ` +
           `${successfulGuildIds.length}/${outcomes.length} server(s)${duration}.` +
           (failedCount ? ` ${failedCount} server(s) could not be banned.` : '') +
           persistenceWarning +
@@ -328,7 +348,7 @@ function createBanCommand(store) {
   };
 }
 
-function createKickCommand(store) {
+function createKickCommand(store, botName) {
   return {
     data: moderationCommandData[1],
     async execute(interaction) {
@@ -357,12 +377,15 @@ function createKickCommand(store) {
         reason,
         affectedCount: 1
       });
-      await replyText(interaction, `Kicked ${user.username}.${auditWarning(auditSaved)}`);
+      await replyText(
+        interaction,
+        `${successPrefix(botName, `kicked ${escapeMarkdown(user.username)}`)}.${auditWarning(auditSaved)}`
+      );
     }
   };
 }
 
-function createTimeoutCommand(store) {
+function createTimeoutCommand(store, botName) {
   return {
     data: moderationCommandData[2],
     async execute(interaction) {
@@ -398,13 +421,14 @@ function createTimeoutCommand(store) {
       });
       await replyText(
         interaction,
-        `Timed out ${user.username} for ${durationSeconds} second(s).${auditWarning(auditSaved)}`
+        `${successPrefix(botName, `timed out ${escapeMarkdown(user.username)} for ${durationSeconds} second(s)`)}.` +
+          auditWarning(auditSaved)
       );
     }
   };
 }
 
-function createMuteCommand(store) {
+function createMuteCommand(store, botName) {
   return {
     data: moderationCommandData[3],
     async execute(interaction) {
@@ -447,14 +471,17 @@ function createMuteCommand(store) {
       });
       await replyText(
         interaction,
-        `Muted ${user.username}${durationSeconds ? ` for ${durationSeconds} second(s)` : ' until unmuted'}.` +
+        `${successPrefix(
+          botName,
+          `muted ${escapeMarkdown(user.username)}${durationSeconds ? ` for ${durationSeconds} second(s)` : ' until unmuted'}`
+        )}.` +
           auditWarning(auditSaved)
       );
     }
   };
 }
 
-function createUnmuteCommand(store) {
+function createUnmuteCommand(store, botName) {
   return {
     data: moderationCommandData[4],
     async execute(interaction) {
@@ -474,14 +501,16 @@ function createUnmuteCommand(store) {
       });
       await replyText(
         interaction,
-        (removed ? `Unmuted ${user.username}.` : `${user.username} is not muted.`) +
+        (removed
+          ? `${successPrefix(botName, `unmuted ${escapeMarkdown(user.username)}`)}.`
+          : `${escapeMarkdown(user.username)} is not muted.`) +
           auditWarning(auditSaved)
       );
     }
   };
 }
 
-function createPurgeCommand(store) {
+function createPurgeCommand(store, botName) {
   return {
     data: moderationCommandData[5],
     async execute(interaction) {
@@ -529,7 +558,8 @@ function createPurgeCommand(store) {
         : '';
       await replyText(
         interaction,
-        `Deleted ${deletedCount} message(s) from this channel.${oldMessageNote} ` +
+        `${successPrefix(botName, `purged ${deletedCount} message(s) from this channel`)}.` +
+          `${oldMessageNote} ` +
           'Stored message logs were not removed.' +
           auditWarning(auditSaved)
       );
@@ -537,7 +567,7 @@ function createPurgeCommand(store) {
   };
 }
 
-function createUnbanCommand(store) {
+function createUnbanCommand(store, botName) {
   return {
     data: moderationCommandData[6],
     async execute(interaction) {
@@ -631,9 +661,14 @@ function createUnbanCommand(store) {
       });
 
       const scopeText = scope === 'network' ? ' across the bot network' : '';
+      const resultText = failedCount
+        ? successfulCount
+          ? `${escapeMarkdown(botName)} partially unbanned ${escapeMarkdown(user.username)}`
+          : `${escapeMarkdown(botName)} could not unban ${escapeMarkdown(user.username)}`
+        : successPrefix(botName, `unbanned ${escapeMarkdown(user.username)}`);
       await replyText(
         interaction,
-        `Unban ${failedCount ? 'partially completed' : 'completed'}${scopeText}: ` +
+        `${resultText}${scopeText}: ` +
           `${successfulCount}/${outcomes.length} server(s).` +
           (failedCount ? ` ${failedCount} server(s) could not be unbanned; retry is scheduled.` : '') +
           (scheduleCleanupFailed ? ' Warning: the unban schedule still needs cleanup.' : '') +
@@ -643,14 +678,15 @@ function createUnbanCommand(store) {
   };
 }
 
-export function createModerationCommands(store) {
+export function createModerationCommands(store, config = { botName: 'Open Sourced Discord Bot' }) {
+  const { botName } = config;
   return [
-    createBanCommand(store),
-    createKickCommand(store),
-    createTimeoutCommand(store),
-    createMuteCommand(store),
-    createUnmuteCommand(store),
-    createPurgeCommand(store),
-    createUnbanCommand(store)
+    createBanCommand(store, botName),
+    createKickCommand(store, botName),
+    createTimeoutCommand(store, botName),
+    createMuteCommand(store, botName),
+    createUnmuteCommand(store, botName),
+    createPurgeCommand(store, botName),
+    createUnbanCommand(store, botName)
   ];
 }

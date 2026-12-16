@@ -70,7 +70,7 @@ describe('moderation commands', () => {
       recordModerationAction: value => {
         auditEntry = value;
       }
-    })[0];
+    }, { botName: 'Community Helper' })[0];
     const interaction = {
       guild,
       guildId: guild.id,
@@ -108,6 +108,8 @@ describe('moderation commands', () => {
     assert.equal(savedBan.expiresAt !== null, true);
     assert.equal(auditEntry.action, 'ban');
     assert.match(finalResponse.content, /1\/1 server\(s\) for 300 second\(s\)/);
+    assert.match(finalResponse.content, /^Community Helper has successfully banned test-user/);
+    assert.deepEqual(finalResponse.allowedMentions, { parse: [] });
   });
 
   it('saves a timed mute and provides a matching unmute action', async () => {
